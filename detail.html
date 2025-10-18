@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Detail Surat</title>
+
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Font Awesome -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+    <link rel="stylesheet"
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" />
+
+    <!-- Axios -->
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+</head>
+
+<body class="bg-gradient-to-tr from-slate-900 via-teal-800 to-teal-600 min-h-screen text-white font-[Inter]">
+    <div id="root" class="min-h-screen flex flex-col items-center justify-center p-6"></div>
+
+    <!-- React CDN -->
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.development.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        const DetailPage = () => {
+            const [letter, setLetter] = useState(null);
+            const [clientKey, setClientKey] = useState(null);
+            const [loading, setLoading] = useState(true);
+            const [error, setError] = useState(null);
+
+            useEffect(() => {
+                const params = new URLSearchParams(window.location.search);
+                const slug = params.get("slug");
+
+                if (!slug) {
+                    setError("Slug tidak ditemukan di URL.");
+                    setLoading(false);
+                    return;
+                }
+
+                axios.get(`http://127.0.0.1:8000/api/letters/detail/${slug}`)
+                    .then(res => {
+                        if (res.data?.body) {
+                            setLetter(res.data.body.letters);
+                            setClientKey(res.data.body.client_key);
+                            console.log("DATA:", res.data.body);
+                            loadSnap(res.data.body.client_key);
+                        } else {
+                            setError("Data surat tidak ditemukan.");
+                        }
+                    })
+                    .catch(() => setError("Gagal memuat data surat."))
+                    .finally(() => setLoading(false));
+            }, []);
+
+            const loadSnap = (key) => {
+                if (document.getElementById("snap-script")) return;
+                const script = document.createElement("script");
+                script.src = "https://app.sandbox.midtrans.com/snap/snap.js";
+                script.setAttribute("data-client-key", key);
+                script.id = "snap-script";
+                document.body.appendChild(script);
+            };
+
+            const handleBuy = () => {
+                if (!letter) return;
+
+                axios.post('http://127.0.0.1:8000/api/letters/midtrans/create-transaction', {
+                    slug: letter.slug,
+                })
+                    .then(res => {
+                        const token = res.data.snap_token;
+
+                        window.snap.pay(token, {
+                            onSuccess: function () {
+                                Swal.fire({
+                                    icon: 'success',
+                                    title: 'Pembayaran Berhasil 🎉',
+                                    text: 'Terima kasih! Anda bisa mengunduh template sekarang.',
+                                    confirmButtonText: 'Lanjutkan',
+                                    confirmButtonColor: '#10B981',
+                                }).then(() => {
+                                    window.location.href = `/download/${letter.slug}`;
+                                });
+                            },
+                            onPending: function () {
+                                Swal.fire({
+                                    icon: 'info',
+                                    title: 'Pembayaran Pending ⏳',
+                                    text: 'Silakan selesaikan pembayaran Anda.',
+                                    confirmButtonText: 'Oke',
+                                    confirmButtonColor: '#3B82F6',
+                                });
+                            },
+                            onError: function () {
+                                Swal.fire({
+                                    icon: 'error',
+                                    title: 'Pembayaran Gagal ❌',
+                                    text: 'Terjadi kesalahan. Silakan coba lagi.',
+                                    confirmButtonText: 'Tutup',
+                                    confirmButtonColor: '#EF4444',
+                                });
+                            },
+                            onClose: function () {
+                                Swal.fire({
+                                    icon: 'warning',
+                                    title: 'Dibatalkan ⚠️',
+                                    text: 'Transaksi dibatalkan oleh pengguna.',
+                                    confirmButtonText: 'Tutup',
+                                    confirmButtonColor: '#F59E0B',
+                                });
+                            }
+                        });
+                    })
+                    .catch(err => {
+                        console.error(err);
+                        Swal.fire({
+                            icon: 'error',
+                            title: 'Gagal Membuat Transaksi',
+                            text: 'Server tidak merespons atau terjadi kesalahan koneksi.',
+                            confirmButtonColor: '#EF4444',
+                        });
+                    });
+            };
+
+
+            if (loading) {
+                return (
+                    <div className="text-center py-20">
+                        <i className="fas fa-spinner fa-spin text-4xl mb-4"></i>
+                        <p>Memuat detail surat...</p>
+                    </div>
+                );
+            }
+
+            if (error) {
+                return (
+                    <div className="text-center py-20">
+                        <i className="fas fa-triangle-exclamation text-5xl text-red-400 mb-4"></i>
+                        <p className="text-white/80 text-lg">{error}</p>
+                        <a href="index.html"
+                            className="inline-block mt-6 px-6 py-3 bg-white/20 rounded-xl hover:bg-white/30 transition-all text-white font-semibold">
+                            ← Kembali ke Daftar Surat
+                        </a>
+                    </div>
+                );
+            }
+
+            return (
+                <div className="max-w-4xl w-full">
+                    {/* Header */}
+                    <div className="text-center mb-8">
+                        <h1 className="text-4xl font-extrabold tracking-tight text-white drop-shadow-lg">
+                            {letter.name}
+                        </h1>
+                        <p className="text-white/80 text-sm mt-2">
+                            {letter.category ? `Kategori: ${letter.category}` : "Tanpa Kategori"} •{" "}
+                            {new Date(letter.created_at).toLocaleDateString("id-ID")}
+                        </p>
+                    </div>
+
+                    {/* Preview Surat */}
+                    <div
+                        className="relative bg-white/10 backdrop-blur-lg rounded-3xl shadow-2xl border border-white/20 p-8 md:p-10 overflow-hidden">
+                        <div
+                            className="absolute inset-0 bg-gradient-to-b from-transparent via-white/10 to-white/40 backdrop-blur-md">
+                        </div>
+                        <div className="relative z-10">
+                            <h2 className="text-xl font-semibold text-teal-200 mb-4">Preview Surat</h2>
+                            <div className="h-60 overflow-hidden relative rounded-xl border border-white/10 bg-white/5">
+                                <p className="text-white/90 leading-relaxed p-4 line-clamp-5 blur-sm select-none">
+                                    {letter.description ||
+                                        "Isi surat ini disembunyikan untuk melindungi konten berbayar. Silakan beli untuk melihat isi lengkap."}
+                                </p>
+                                <div
+                                    className="absolute inset-0 flex items-center justify-center bg-gradient-to-b from-transparent to-black/60 rounded-xl">
+                                    <div className="text-center">
+                                        <i className="fas fa-lock text-3xl text-white/80 mb-3"></i>
+                                        <p className="text-white/80 text-sm">Preview terbatas — beli untuk melihat isi lengkap</p>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    {/* Info Harga */}
+                    <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-6">
+                        <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-5 text-center shadow-lg">
+                            <h3 className="text-sm text-white/60 mb-1">Harga Template</h3>
+                            <p className="text-2xl font-bold text-teal-300">
+                                Rp {(letter.price ?? 0).toLocaleString("id-ID")}
+                            </p>
+                        </div>
+
+                        <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-5 text-center shadow-lg">
+                            <h3 className="text-sm text-white/60 mb-1">Tanggal Rilis</h3>
+                            <p className="text-2xl font-bold text-teal-300">
+                                {new Date(letter.created_at).toLocaleDateString("id-ID")}
+                            </p>
+                        </div>
+                    </div>
+
+                    {/* Tombol */}
+                    <div className="mt-12 flex flex-col sm:flex-row justify-between gap-4">
+                        <a href="index.html"
+                            className="flex-1 text-center px-6 py-3 bg-white/20 rounded-xl hover:bg-white/30 transition-all text-white font-semibold">
+                            <i className="fas fa-arrow-left mr-2"></i> Kembali
+                        </a>
+
+                        <button
+                            onClick={handleBuy}
+                            className="flex-1 px-6 py-3 bg-gradient-to-r from-amber-500 to-orange-600 rounded-xl hover:opacity-90 transition-all text-white font-semibold flex items-center justify-center">
+                            <i className="fas fa-shopping-cart mr-2"></i> Beli Template
+                        </button>
+                    </div>
+                </div>
+            );
+        };
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<DetailPage />);
+    </script>
+</body>
+
+</html>
