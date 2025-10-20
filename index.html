@@ -4,23 +4,47 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Template Surat</title>
+    <title>Template Surat / Detail</title>
 
     <!-- Tailwind -->
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="icon" href="nama_file.ico">
 
-    <!-- Font -->
+    <!-- Font Awesome & Inter -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
     <link rel="stylesheet"
         href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" />
 
     <!-- Axios -->
     <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+
+    <!-- SweetAlert2 -->
+    <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <style>
+        body {
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        }
+    </style>
 </head>
 
-<body class="bg-gradient-to-tr from-teal-950 via-teal-700 to-teal-500 min-h-screen text-gray-900 font-sans">
-    <div id="root" class="h-screen flex flex-col"></div>
+<body class="bg-gradient-to-tr from-teal-950 via-teal-700 to-teal-500 min-h-screen text-gray-900 font-sans"
+    oncontextmenu="return false">
+
+    <div id="root" class="min-h-screen flex flex-col relative"></div>
+
+    <!-- Overlay DevTools -->
+    <div id="devtools-overlay"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/90 text-white text-center p-6">
+        <div>
+            <i class="fas fa-shield-halved text-5xl text-red-500 mb-4"></i>
+            <h1 class="text-2xl font-bold mb-2">Mode Developer Diblokir 🔒</h1>
+            <p class="text-white/70">Tutup Developer Tools untuk melanjutkan.</p>
+        </div>
+    </div>
 
     <!-- React CDN -->
     <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
@@ -30,7 +54,37 @@
     <script type="text/babel">
         const { useState, useEffect } = React;
 
-        // 🔹 Tombol Filter
+        // 🔹 Hook proteksi DevTools
+        const useDevToolsDetect = () => {
+            // const [devToolsOpen, setDevToolsOpen] = useState(false);
+
+            // useEffect(() => {
+            //     const threshold = 160;
+            //     const detect = () => {
+            //         if (window.outerWidth - window.innerWidth > threshold ||
+            //             window.outerHeight - window.innerHeight > threshold) {
+            //             setDevToolsOpen(true);
+            //         } else {
+            //             setDevToolsOpen(false);
+            //         }
+            //     };
+            //     const interval = setInterval(detect, 1000);
+            //     window.addEventListener('resize', detect);
+            //     window.addEventListener('mousemove', detect);
+            //     window.addEventListener('focus', detect);
+            //     window.addEventListener('blur', detect);
+            //     return () => {
+            //         clearInterval(interval);
+            //         window.removeEventListener('resize', detect);
+            //         window.removeEventListener('mousemove', detect);
+            //         window.removeEventListener('focus', detect);
+            //         window.removeEventListener('blur', detect);
+            //     };
+            // }, []);
+            // return devToolsOpen;
+        };
+
+        // 🔹 Filter button
         const FilterButton = ({ icon, label, active, onClick }) => (
             <button
                 className={`flex items-center gap-2 px-4 py-2 rounded-full font-medium text-white transition-all duration-300 hover:bg-white/30 ${active ? 'bg-white/40' : 'bg-white/20'}`}
@@ -75,15 +129,16 @@
             </div>
         );
 
-        // 🔹 Komponen Utama
+        // 🔹 Halaman Daftar Surat
         const App = () => {
             const [cardsData, setCardsData] = useState([]);
             const [searchTerm, setSearchTerm] = useState('');
             const [activeFilter, setActiveFilter] = useState('Semua');
             const [loading, setLoading] = useState(true);
+            const devToolsOpen = useDevToolsDetect();
 
             useEffect(() => {
-                axios.get('http://127.0.0.1:8000/api/letters')
+                axios.get('https://nuparis.id/api/letters')
                     .then((response) => {
                         setCardsData(response.data.body || []);
                     })
@@ -111,63 +166,67 @@
             ];
 
             return (
-                <div className="flex flex-col h-screen">
-                    <div className="sticky top-0 z-50 bg-white/20 backdrop-blur-xl shadow-lg">
-                        <header className="max-w-7xl mx-auto px-4 py-6 text-center">
-                            <h1 className="text-3xl md:text-4xl font-bold bg-clip-text text-white flex items-center justify-center mb-2">
-                                <i className="fas fa-file-alt mr-3"></i>
-                                [SCRIBD]
-                            </h1>
-                            <div className="relative max-w-2xl mx-auto mt-6">
-                                <input
-                                    type="search"
-                                    placeholder="🔍 Cari surat berdasarkan judul atau deskripsi..."
-                                    value={searchTerm}
-                                    onChange={(e) => setSearchTerm(e.target.value)}
-                                    className="w-full pl-14 pr-6 py-3 bg-white/20 backdrop-blur-md rounded-3xl text-white placeholder-white/70 focus:outline-none focus:ring-4 focus:ring-white/30 focus:bg-white/30 shadow-lg text-lg transition-all duration-300"
-                                />
-                                <div className="absolute inset-y-0 left-0 pl-5 flex items-center pointer-events-none">
-                                    <i className="fas fa-magnifying-glass text-white/80 text-lg"></i>
-                                </div>
-                            </div>
-                        </header>
+                <div className="flex flex-col h-screen relative">
+                    {/* Overlay DevTools */}
 
-                        <section className="max-w-3xl mx-auto px-4 pb-4 flex flex-wrap justify-center items-center gap-3 text-center">
-                            {filters.map((filter, i) => (
-                                <FilterButton
-                                    key={i}
-                                    icon={filter.icon}
-                                    label={filter.label}
-                                    active={activeFilter === filter.label}
-                                    onClick={() => setActiveFilter(filter.label)}
-                                />
-                            ))}
-                        </section>
-                    </div>
-
-                    <main className="flex-1 overflow-y-auto">
-                        {loading ? (
-                            <div className="text-center py-20 text-white/80">
-                                <i className="fas fa-spinner fa-spin text-4xl mb-4"></i>
-                                <p>Memuat data surat...</p>
-                            </div>
-                        ) : (
-                            <div className="max-w-full mx-auto px-2 lg:px-6 py-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4 md:gap-6">
-                                {filteredCards.length > 0 ? (
-                                    filteredCards.map((card) => (
-                                        <Card key={card.slug} card={card} />
-                                    ))
-                                ) : (
-                                    <div className="col-span-full flex flex-col items-center justify-center text-center py-16 px-4">
-                                        <i className="fas fa-search text-5xl sm:text-6xl md:text-7xl text-white/50 mb-4"></i>
-                                        <p className="text-white/70 text-lg sm:text-xl md:text-2xl leading-relaxed max-w-md">
-                                            Tidak ada surat yang ditemukan.
-                                        </p>
+                    <div className={`transition-all ${devToolsOpen ? "blur-sm pointer-events-none" : ""}`}>
+                        <div className="sticky top-0 z-50 bg-white/20 backdrop-blur-xl shadow-lg">
+                            <header className="max-w-7xl mx-auto px-4 py-6 text-center">
+                                <h1 className="text-3xl md:text-4xl font-bold bg-clip-text text-white flex items-center justify-center mb-2">
+                                    <i className="fas fa-file-alt mr-3"></i>
+                                    [SCRIBD]
+                                </h1>
+                                <div className="relative max-w-2xl mx-auto mt-6">
+                                    <input
+                                        type="search"
+                                        placeholder="🔍 Cari surat berdasarkan judul atau deskripsi..."
+                                        value={searchTerm}
+                                        onChange={(e) => setSearchTerm(e.target.value)}
+                                        className="w-full pl-14 pr-6 py-3 bg-white/20 backdrop-blur-md rounded-3xl text-white placeholder-white/70 focus:outline-none focus:ring-4 focus:ring-white/30 focus:bg-white/30 shadow-lg text-lg transition-all duration-300"
+                                    />
+                                    <div className="absolute inset-y-0 left-0 pl-5 flex items-center pointer-events-none">
+                                        <i className="fas fa-magnifying-glass text-white/80 text-lg"></i>
                                     </div>
-                                )}
-                            </div>
-                        )}
-                    </main>
+                                </div>
+                            </header>
+
+                            <section className="max-w-3xl mx-auto px-4 pb-4 flex flex-wrap justify-center items-center gap-3 text-center">
+                                {filters.map((filter, i) => (
+                                    <FilterButton
+                                        key={i}
+                                        icon={filter.icon}
+                                        label={filter.label}
+                                        active={activeFilter === filter.label}
+                                        onClick={() => setActiveFilter(filter.label)}
+                                    />
+                                ))}
+                            </section>
+                        </div>
+
+                        <main className="flex-1 overflow-y-auto">
+                            {loading ? (
+                                <div className="text-center py-20 text-white/80">
+                                    <i className="fas fa-spinner fa-spin text-4xl mb-4"></i>
+                                    <p>Memuat data surat...</p>
+                                </div>
+                            ) : (
+                                <div className="max-w-full mx-auto px-2 lg:px-6 py-4 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4 md:gap-6">
+                                    {filteredCards.length > 0 ? (
+                                        filteredCards.map((card) => (
+                                            <Card key={card.slug} card={card} />
+                                        ))
+                                    ) : (
+                                        <div className="col-span-full flex flex-col items-center justify-center text-center py-16 px-4">
+                                            <i className="fas fa-search text-5xl sm:text-6xl md:text-7xl text-white/50 mb-4"></i>
+                                            <p className="text-white/70 text-lg sm:text-xl md:text-2xl leading-relaxed max-w-md">
+                                                Tidak ada surat yang ditemukan.
+                                            </p>
+                                        </div>
+                                    )}
+                                </div>
+                            )}
+                        </main>
+                    </div>
                 </div>
             );
         };

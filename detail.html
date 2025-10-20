@@ -9,7 +9,7 @@
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
 
-    <!-- Font Awesome -->
+    <!-- Font Awesome & Inter -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
     <link rel="stylesheet"
         href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" />
@@ -19,10 +19,32 @@
 
     <!-- SweetAlert2 -->
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+
+    <style>
+        /* feature disable klik kanan */
+        /* body {
+            -webkit-user-select: none;
+            -moz-user-select: none;
+            -ms-user-select: none;
+            user-select: none;
+        } */
+    </style>
 </head>
 
-<body class="bg-gradient-to-tr from-slate-900 via-teal-800 to-teal-600 min-h-screen text-white font-[Inter]">
-    <div id="root" class="min-h-screen flex flex-col items-center justify-center p-6"></div>
+<body class="bg-gradient-to-tr from-slate-900 via-teal-800 to-teal-600 min-h-screen text-white font-[Inter]"
+    oncontextmenu="return true;">
+
+    <div id="root" class="min-h-screen flex flex-col items-center justify-center p-6 relative"></div>
+
+    <!-- Overlay DevTools -->
+    <div id="devtools-overlay"
+        class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/90 text-white text-center p-6">
+        <div>
+            <i class="fas fa-shield-halved text-5xl text-red-500 mb-4"></i>
+            <h1 class="text-2xl font-bold mb-2">Mode Developer Diblokir 🔒</h1>
+            <p class="text-white/70">Tutup Developer Tools untuk melanjutkan.</p>
+        </div>
+    </div>
 
     <!-- React CDN -->
     <script crossorigin src="https://unpkg.com/react@18/umd/react.development.js"></script>
@@ -32,11 +54,47 @@
     <script type="text/babel">
         const { useState, useEffect } = React;
 
+        // 🔹 Hook Proteksi DevTools
+        const useDevToolsDetect = () => {
+            // const [devToolsOpen, setDevToolsOpen] = useState(false);
+
+            // useEffect(() => {
+            //     const threshold = 160;
+
+            //     const detect = () => {
+            //         if (window.outerWidth - window.innerWidth > threshold ||
+            //             window.outerHeight - window.innerHeight > threshold) {
+            //             setDevToolsOpen(true);
+            //         } else {
+            //             setDevToolsOpen(false);
+            //         }
+            //     };
+
+            //     const interval = setInterval(detect, 1000);
+            //     window.addEventListener('resize', detect);
+            //     window.addEventListener('mousemove', detect);
+            //     window.addEventListener('focus', detect);
+            //     window.addEventListener('blur', detect);
+
+            //     return () => {
+            //         clearInterval(interval);
+            //         window.removeEventListener('resize', detect);
+            //         window.removeEventListener('mousemove', detect);
+            //         window.removeEventListener('focus', detect);
+            //         window.removeEventListener('blur', detect);
+            //     };
+            // }, []);
+
+            // return devToolsOpen;
+        };
+
         const DetailPage = () => {
             const [letter, setLetter] = useState(null);
             const [clientKey, setClientKey] = useState(null);
             const [loading, setLoading] = useState(true);
             const [error, setError] = useState(null);
+
+            const devToolsOpen = useDevToolsDetect();
 
             useEffect(() => {
                 const params = new URLSearchParams(window.location.search);
@@ -48,12 +106,11 @@
                     return;
                 }
 
-                axios.get(`http://127.0.0.1:8000/api/letters/detail/${slug}`)
+                axios.get(`https://nuparis.id/api/letters/detail/${slug}`)
                     .then(res => {
                         if (res.data?.body) {
                             setLetter(res.data.body.letters);
                             setClientKey(res.data.body.client_key);
-                            console.log("DATA:", res.data.body);
                             loadSnap(res.data.body.client_key);
                         } else {
                             setError("Data surat tidak ditemukan.");
@@ -66,6 +123,7 @@
             const loadSnap = (key) => {
                 if (document.getElementById("snap-script")) return;
                 const script = document.createElement("script");
+                // script.src = "https://app.midtrans.com/snap/snap.js";
                 script.src = "https://app.sandbox.midtrans.com/snap/snap.js";
                 script.setAttribute("data-client-key", key);
                 script.id = "snap-script";
@@ -75,12 +133,11 @@
             const handleBuy = () => {
                 if (!letter) return;
 
-                axios.post('http://127.0.0.1:8000/api/letters/midtrans/create-transaction', {
+                axios.post('https://nuparis.id/api/letters/midtrans/create-transaction', {
                     slug: letter.slug,
                 })
                     .then(res => {
                         const token = res.data.snap_token;
-
                         window.snap.pay(token, {
                             onSuccess: function () {
                                 Swal.fire({
@@ -90,7 +147,15 @@
                                     confirmButtonText: 'Lanjutkan',
                                     confirmButtonColor: '#10B981',
                                 }).then(() => {
-                                    window.location.href = `/download/${letter.slug}`;
+                                    // request download setelah user klik Lanjutkan
+                                    const downloadUrl = `https://nuparis.id/api/letters/download/${orderId}/${slug}`; // pastikan orderId tersedia
+
+                                    const a = document.createElement('a');
+                                    a.href = downloadUrl;
+                                    a.download = `${slug}.pdf`; // set nama file
+                                    document.body.appendChild(a);
+                                    a.click();
+                                    a.remove();
                                 });
                             },
                             onPending: function () {
@@ -133,7 +198,6 @@
                     });
             };
 
-
             if (loading) {
                 return (
                     <div className="text-center py-20">
@@ -157,71 +221,77 @@
             }
 
             return (
-                <div className="max-w-4xl w-full">
-                    {/* Header */}
-                    <div className="text-center mb-8">
-                        <h1 className="text-4xl font-extrabold tracking-tight text-white drop-shadow-lg">
-                            {letter.name}
-                        </h1>
-                        <p className="text-white/80 text-sm mt-2">
-                            {letter.category ? `Kategori: ${letter.category}` : "Tanpa Kategori"} •{" "}
-                            {new Date(letter.created_at).toLocaleDateString("id-ID")}
-                        </p>
-                    </div>
-
-                    {/* Preview Surat */}
-                    <div
-                        className="relative bg-white/10 backdrop-blur-lg rounded-3xl shadow-2xl border border-white/20 p-8 md:p-10 overflow-hidden">
-                        <div
-                            className="absolute inset-0 bg-gradient-to-b from-transparent via-white/10 to-white/40 backdrop-blur-md">
+                <div className="relative max-w-4xl w-full">
+                    {/* Overlay DevTools */}
+                    {devToolsOpen && (
+                        <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm text-center p-6">
+                            <div>
+                                <i className="fas fa-shield-halved text-5xl text-red-500 mb-4"></i>
+                                <h1 className="text-2xl font-bold mb-2">Mode Developer Diblokir 🔒</h1>
+                                <p className="text-white/70">Tutup Developer Tools untuk melanjutkan.</p>
+                            </div>
                         </div>
-                        <div className="relative z-10">
-                            <h2 className="text-xl font-semibold text-teal-200 mb-4">Preview Surat</h2>
-                            <div className="h-60 overflow-hidden relative rounded-xl border border-white/10 bg-white/5">
-                                <p className="text-white/90 leading-relaxed p-4 line-clamp-5 blur-sm select-none">
-                                    {letter.description ||
-                                        "Isi surat ini disembunyikan untuk melindungi konten berbayar. Silakan beli untuk melihat isi lengkap."}
-                                </p>
-                                <div
-                                    className="absolute inset-0 flex items-center justify-center bg-gradient-to-b from-transparent to-black/60 rounded-xl">
-                                    <div className="text-center">
-                                        <i className="fas fa-lock text-3xl text-white/80 mb-3"></i>
-                                        <p className="text-white/80 text-sm">Preview terbatas — beli untuk melihat isi lengkap</p>
+                    )}
+
+                    <div className={`transition-all ${devToolsOpen ? "blur-sm pointer-events-none" : ""}`}>
+                        {/* Konten Surat */}
+                        <div className="text-center mb-8">
+                            <h1 className="text-4xl font-extrabold tracking-tight text-white drop-shadow-lg">
+                                {letter.name}
+                            </h1>
+                            <p className="text-white/80 text-sm mt-2">
+                                {letter.category ? `Kategori: ${letter.category}` : "Tanpa Kategori"} •{" "}
+                                {new Date(letter.created_at).toLocaleDateString("id-ID")}
+                            </p>
+                        </div>
+
+                        <div className="relative bg-white/10 backdrop-blur-lg rounded-3xl shadow-2xl border border-white/20 p-8 md:p-10 overflow-hidden">
+                            <div className="absolute inset-0 bg-gradient-to-b from-transparent via-white/10 to-white/40 backdrop-blur-md"></div>
+                            <div className="relative z-10">
+                                <h2 className="text-xl font-semibold text-teal-200 mb-4">Preview Surat</h2>
+                                <div className="h-60 overflow-hidden relative rounded-xl border border-white/10 bg-white/5">
+                                    <p className="text-white/90 leading-relaxed p-4 line-clamp-5 blur-sm select-none">
+                                        {letter.description ||
+                                            "Isi surat ini disembunyikan untuk melindungi konten berbayar. Silakan beli untuk melihat isi lengkap."}
+                                    </p>
+                                    <div className="absolute inset-0 flex items-center justify-center bg-gradient-to-b from-transparent to-black/60 rounded-xl">
+                                        <div className="text-center">
+                                            <i className="fas fa-lock text-3xl text-white/80 mb-3"></i>
+                                            <p className="text-white/80 text-sm">Preview terbatas — beli untuk melihat isi lengkap</p>
+                                        </div>
                                     </div>
                                 </div>
                             </div>
                         </div>
-                    </div>
 
-                    {/* Info Harga */}
-                    <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-6">
-                        <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-5 text-center shadow-lg">
-                            <h3 className="text-sm text-white/60 mb-1">Harga Template</h3>
-                            <p className="text-2xl font-bold text-teal-300">
-                                Rp {(letter.price ?? 0).toLocaleString("id-ID")}
-                            </p>
+                        <div className="mt-8 grid grid-cols-1 sm:grid-cols-2 gap-6">
+                            <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-5 text-center shadow-lg">
+                                <h3 className="text-sm text-white/60 mb-1">Harga Template</h3>
+                                <p className="text-2xl font-bold text-teal-300">
+                                    Rp {(letter.price ?? 0).toLocaleString("id-ID")}
+                                </p>
+                            </div>
+
+                            <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-5 text-center shadow-lg">
+                                <h3 className="text-sm text-white/60 mb-1">Tanggal Rilis</h3>
+                                <p className="text-2xl font-bold text-teal-300">
+                                    {new Date(letter.created_at).toLocaleDateString("id-ID")}
+                                </p>
+                            </div>
                         </div>
 
-                        <div className="bg-white/10 backdrop-blur-lg rounded-2xl p-5 text-center shadow-lg">
-                            <h3 className="text-sm text-white/60 mb-1">Tanggal Rilis</h3>
-                            <p className="text-2xl font-bold text-teal-300">
-                                {new Date(letter.created_at).toLocaleDateString("id-ID")}
-                            </p>
+                        <div className="mt-12 flex flex-col sm:flex-row justify-between gap-4">
+                            <a href="index.html"
+                                className="flex-1 text-center px-6 py-3 bg-white/20 rounded-xl hover:bg-white/30 transition-all text-white font-semibold">
+                                <i className="fas fa-arrow-left mr-2"></i> Kembali
+                            </a>
+
+                            <button
+                                onClick={handleBuy}
+                                className="flex-1 px-6 py-3 bg-gradient-to-r from-amber-500 to-orange-600 rounded-xl hover:opacity-90 transition-all text-white font-semibold flex items-center justify-center">
+                                <i className="fas fa-shopping-cart mr-2"></i> Beli Template
+                            </button>
                         </div>
-                    </div>
-
-                    {/* Tombol */}
-                    <div className="mt-12 flex flex-col sm:flex-row justify-between gap-4">
-                        <a href="index.html"
-                            className="flex-1 text-center px-6 py-3 bg-white/20 rounded-xl hover:bg-white/30 transition-all text-white font-semibold">
-                            <i className="fas fa-arrow-left mr-2"></i> Kembali
-                        </a>
-
-                        <button
-                            onClick={handleBuy}
-                            className="flex-1 px-6 py-3 bg-gradient-to-r from-amber-500 to-orange-600 rounded-xl hover:opacity-90 transition-all text-white font-semibold flex items-center justify-center">
-                            <i className="fas fa-shopping-cart mr-2"></i> Beli Template
-                        </button>
                     </div>
                 </div>
             );
